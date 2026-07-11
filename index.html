@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillBridge AI — Resume Skill Gap Analyzer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0f1e;
+      --bg2:       #0f1629;
+      --surface:   #131c35;
+      --surface2:  #1a2444;
+      --border:    rgba(255,255,255,.08);
+      --border2:   rgba(255,255,255,.14);
+      --text:      #f0f4ff;
+      --muted:     #8896b3;
+      --accent:    #4f8ef7;
+      --accent2:   #a855f7;
+      --accent3:   #06d6a0;
+      --gold:      #fbbf24;
+      --danger:    #f87171;
+      --warn:      #fb923c;
+      --r:         14px;
+      --r2:        10px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Animated BG grid ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(79,142,247,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,142,247,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Glow orbs ─── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      opacity: .18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb1 { width: 500px; height: 500px; background: #4f8ef7; top: -120px; left: -120px; }
+    .orb2 { width: 400px; height: 400px; background: #a855f7; bottom: -80px; right: -80px; }
+    .orb3 { width: 300px; height: 300px; background: #06d6a0; top: 40%; left: 50%; }
+
+    * { position: relative; z-index: 1; }
+
+    /* ─── HERO HEADER ─── */
+    header {
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      background: rgba(10,15,30,.7);
+    }
+    .nav {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0;
+    }
+    .nav-logo {
+      font-size: 1.25rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #4f8ef7, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    .nav-badge {
+      background: rgba(79,142,247,.15);
+      border: 1px solid rgba(79,142,247,.3);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: .73rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .5px;
+    }
+
+    .hero-section {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 72px 24px 64px;
+      text-align: center;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(79,142,247,.1);
+      border: 1px solid rgba(79,142,247,.25);
+      border-radius: 20px;
+      padding: 6px 18px;
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+    .hero-eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.4)} }
+
+    .hero-title {
+      font-size: clamp(2.2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -1.5px;
+      margin-bottom: 20px;
+    }
+    .hero-title .grad {
+      background: linear-gradient(135deg, #4f8ef7 0%, #a855f7 50%, #06d6a0 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 560px;
+      margin: 0 auto 36px;
+      line-height: 1.7;
+    }
+
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .stat { text-align: center; }
+    .stat-num {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #4f8ef7, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .stat-label { font-size: .75rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: .5px; }
+
+    /* ─── MAIN LAYOUT ─── */
+    main { max-width: 1000px; margin: 0 auto; padding: 0 20px 60px; }
+
+    /* ─── GLASS CARD ─── */
+    .card {
+      background: rgba(19,28,53,.85);
+      border: 1px solid var(--border2);
+      border-radius: var(--r);
+      padding: 28px;
+      margin-bottom: 20px;
+      backdrop-filter: blur(12px);
+    }
+    .card-glow { box-shadow: 0 0 0 1px rgba(79,142,247,.15), 0 8px 32px rgba(0,0,0,.4); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .card-icon {
+      width: 36px; height: 36px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .ci-blue   { background: rgba(79,142,247,.18);  border: 1px solid rgba(79,142,247,.3); }
+    .ci-purple { background: rgba(168,85,247,.18);  border: 1px solid rgba(168,85,247,.3); }
+    .ci-green  { background: rgba(6,214,160,.18);   border: 1px solid rgba(6,214,160,.3); }
+    .ci-gold   { background: rgba(251,191,36,.18);  border: 1px solid rgba(251,191,36,.3); }
+    .ci-red    { background: rgba(248,113,113,.18); border: 1px solid rgba(248,113,113,.3); }
+
+    .card-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-header .sub { font-size: .8rem; color: var(--muted); margin-top: 1px; }
+
+    /* ─── UPLOAD ZONE ─── */
+    .upload-zone {
+      border: 2px dashed rgba(79,142,247,.35);
+      border-radius: var(--r2);
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .25s;
+      position: relative;
+      background: rgba(79,142,247,.03);
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(79,142,247,.08);
+    }
+    .upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .upload-icon-wrap {
+      width: 64px; height: 64px;
+      border-radius: 16px;
+      background: rgba(79,142,247,.12);
+      border: 1px solid rgba(79,142,247,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem;
+      margin: 0 auto 16px;
+    }
+    .upload-zone h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .upload-zone p  { color: var(--muted); font-size: .85rem; }
+    .file-name { margin-top: 12px; font-weight: 700; color: var(--accent); font-size: .88rem; }
+    .format-pills { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .format-pill {
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: .4px;
+    }
+
+    /* ─── SELECT ─── */
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: .85rem;
+    }
+    select {
+      width: 100%;
+      padding: 12px 40px 12px 16px;
+      border: 1px solid var(--border2);
+      border-radius: var(--r2);
+      font-size: .95rem;
+      color: var(--text);
+      background: var(--surface2);
+      appearance: none;
+      cursor: pointer;
+      transition: border-color .2s;
+    }
+    select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,142,247,.2); }
+
+    label {
+      display: block;
+      font-size: .78rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    /* ─── BUTTON ─── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 32px;
+      border: none;
+      border-radius: var(--r2);
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #4f8ef7, #a855f7);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(79,142,247,.35);
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 28px rgba(79,142,247,.5);
+    }
+    .btn-primary:active { transform: scale(.98); }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-block { width: 100%; }
+
+    /* ─── LOADER ─── */
+    #loader { display: none; text-align: center; padding: 60px 0; }
+    .loader-inner {
+      display: inline-block;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: var(--r);
+      padding: 40px 48px;
+    }
+    .spinner-ring {
+      width: 56px; height: 56px;
+      border: 3px solid var(--border2);
+      border-top-color: var(--accent);
+      border-right-color: var(--accent2);
+      border-radius: 50%;
+      animation: spin .9s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loader h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    #loader p  { color: var(--muted); font-size: .85rem; }
+    .loader-steps { display: flex; gap: 6px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+    .ls { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 4px 12px; font-size: .72rem; color: var(--muted); }
+
+    /* ─── RESULTS ─── */
+    #results { display: none; }
+
+    /* Overview gauge */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    @media(max-width:600px){ .overview-grid { grid-template-columns:1fr; } }
+
+    .gauge-wrap { position: relative; width: 160px; height: 160px; }
+    .gauge-wrap svg { transform: rotate(-90deg); }
+    .gauge-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gauge-num {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #4f8ef7, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .gauge-label { font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 4px; }
+
+    .overview-info h3 { font-size: 1.4rem; font-weight: 800; margin-bottom: 4px; }
+    .overview-info .role { color: var(--accent); font-size: .88rem; font-weight: 600; margin-bottom: 14px; }
+    .meta-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .meta-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 5px 14px;
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .prog-row { margin-bottom: 10px; }
+    .prog-header { display: flex; justify-content: space-between; font-size: .78rem; margin-bottom: 6px; }
+    .prog-header span:first-child { color: var(--muted); font-weight: 600; }
+    .prog-header span:last-child  { font-weight: 800; color: var(--accent); }
+    .prog-track {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #4f8ef7, #a855f7);
+      transition: width 1.2s cubic-bezier(.4,0,.2,1);
+    }
+    .prog-fill.green { background: linear-gradient(90deg, #06d6a0, #4f8ef7); }
+
+    /* Skills */
+    .skills-split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media(max-width:580px){ .skills-split { grid-template-columns: 1fr; } }
+
+    .skills-panel {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r2);
+      padding: 16px;
+    }
+    .skills-panel h4 {
+      font-size: .75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot-green { width: 7px; height: 7px; border-radius: 50%; background: var(--accent3); display: inline-block; }
+    .dot-red   { width: 7px; height: 7px; border-radius: 50%; background: var(--danger);  display: inline-block; }
+    .skill-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+    .skill-tag {
+      border-radius: 7px;
+      padding: 5px 12px;
+      font-size: .78rem;
+      font-weight: 700;
+      border: 1px solid;
+    }
+    .tag-have  { background: rgba(6,214,160,.12);  border-color: rgba(6,214,160,.3);  color: var(--accent3); }
+    .tag-miss  { background: rgba(248,113,113,.1);  border-color: rgba(248,113,113,.25); color: var(--danger); }
+
+    /* AI Summary */
+    .summary-card {
+      background: linear-gradient(135deg, rgba(79,142,247,.08), rgba(168,85,247,.08));
+      border: 1px solid rgba(79,142,247,.2);
+      border-radius: var(--r2);
+      padding: 20px;
+      font-size: .92rem;
+      line-height: 1.75;
+      color: var(--text);
+    }
+
+    /* Learning Path */
+    /* ── Learning Path Grid ── */
+    .lp-grid { display: flex; flex-direction: column; gap: 14px; }
+
+    .lp-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color .2s, box-shadow .2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .lp-item::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      border-radius: 4px 0 0 4px;
+    }
+    .lp-item.p-high-bar::before   { background: var(--danger); }
+    .lp-item.p-medium-bar::before { background: var(--warn); }
+    .lp-item.p-low-bar::before    { background: var(--accent3); }
+
+    .lp-item:hover { border-color: var(--border2); box-shadow: 0 4px 20px rgba(0,0,0,.3); }
+
+    .lp-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .lp-priority-badge {
+      border-radius: 7px;
+      padding: 3px 10px;
+      font-size: .7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .p-high   { background: rgba(248,113,113,.15); color: var(--danger);  border: 1px solid rgba(248,113,113,.25); }
+    .p-medium { background: rgba(251,146,60,.15);  color: var(--warn);    border: 1px solid rgba(251,146,60,.25); }
+    .p-low    { background: rgba(6,214,160,.12);   color: var(--accent3); border: 1px solid rgba(6,214,160,.25); }
+
+    .lp-skill-name { font-size: 1rem; font-weight: 800; }
+
+    .lp-course-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(79,142,247,.05);
+      border: 1px solid rgba(79,142,247,.12);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .lp-course-icon {
+      width: 32px; height: 32px; flex-shrink: 0;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(79,142,247,.2), rgba(168,85,247,.2));
+      border: 1px solid rgba(79,142,247,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .85rem;
+    }
+    .lp-course-info { flex: 1; min-width: 0; }
+    .lp-course-name {
+      font-size: .88rem;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lp-platform-link {
+      font-size: .75rem;
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-top: 2px;
+    }
+    .lp-platform-link:hover { text-decoration: underline; }
+
+    .lp-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .lp-time {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 7px;
+      padding: 4px 12px;
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .lp-time::before { content: '⏱'; font-size: .7rem; }
+
+    /* Enroll button */
+    .enroll-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 20px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4f8ef7, #a855f7);
+      border: none;
+      color: #fff;
+      font-size: .82rem;
+      font-weight: 800;
+      text-decoration: none;
+      white-space: nowrap;
+      letter-spacing: .3px;
+      transition: all .2s;
+      box-shadow: 0 2px 12px rgba(79,142,247,.3);
+    }
+    .enroll-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(79,142,247,.5);
+    }
+    .enroll-btn:active { transform: scale(.97); }
+
+    /* Enroll links inside skill-gap improvement cards */
+    .sgap-res-chip a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .res-chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(79,142,247,.08);
+      border: 1px solid rgba(79,142,247,.2);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-decoration: none;
+      transition: all .18s;
+    }
+    .res-chip-link:hover {
+      background: rgba(79,142,247,.18);
+      border-color: rgba(79,142,247,.4);
+      color: #fff;
+    }
+    .res-chip-link .chip-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* Tips */
+    .tips-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media(max-width:580px){ .tips-grid { grid-template-columns: 1fr; } }
+
+    .tip-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r2);
+      padding: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      transition: border-color .2s;
+    }
+    .tip-card:hover { border-color: rgba(168,85,247,.4); }
+    .tip-num {
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, rgba(79,142,247,.2), rgba(168,85,247,.2));
+      border: 1px solid rgba(168,85,247,.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem;
+      font-weight: 800;
+      color: var(--accent2);
+      flex-shrink: 0;
+    }
+    .tip-text { font-size: .86rem; line-height: 1.55; color: #c8d4ee; }
+
+    /* ─── SKILL IMPROVEMENT (Dynamic, post-analysis) ─── */
+
+    /* Banner */
+    .improve-banner {
+      background: linear-gradient(135deg, rgba(79,142,247,.12), rgba(168,85,247,.1), rgba(6,214,160,.08));
+      border: 1px solid rgba(79,142,247,.25);
+      border-radius: var(--r);
+      padding: 24px 28px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .improve-banner-icon {
+      width: 52px; height: 52px; flex-shrink: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(79,142,247,.25), rgba(168,85,247,.25));
+      border: 1px solid rgba(79,142,247,.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+    }
+    .improve-banner-text h3 { font-size: 1rem; font-weight: 800; margin-bottom: 4px; }
+    .improve-banner-text p  { font-size: .83rem; color: var(--muted); line-height: 1.6; }
+    .improve-banner-text strong { color: var(--accent3); }
+
+    /* Skill gap improvement cards */
+    .sgap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .sgap-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform .2s, border-color .2s, box-shadow .2s;
+      cursor: default;
+    }
+    .sgap-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: var(--r) var(--r) 0 0;
+    }
+    .sgap-card.glow-blue::before   { background: linear-gradient(90deg,#4f8ef7,#a855f7); }
+    .sgap-card.glow-purple::before { background: linear-gradient(90deg,#a855f7,#06d6a0); }
+    .sgap-card.glow-teal::before   { background: linear-gradient(90deg,#06d6a0,#4f8ef7); }
+    .sgap-card.glow-amber::before  { background: linear-gradient(90deg,#fbbf24,#fb923c); }
+    .sgap-card.glow-red::before    { background: linear-gradient(90deg,#f87171,#a855f7); }
+    .sgap-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border2);
+      box-shadow: 0 8px 32px rgba(0,0,0,.35);
+    }
+    .sgap-card.glow-blue:hover   { box-shadow: 0 8px 28px rgba(79,142,247,.18); }
+    .sgap-card.glow-purple:hover { box-shadow: 0 8px 28px rgba(168,85,247,.18); }
+    .sgap-card.glow-teal:hover   { box-shadow: 0 8px 28px rgba(6,214,160,.15);  }
+    .sgap-card.glow-amber:hover  { box-shadow: 0 8px 28px rgba(251,191,36,.15); }
+    .sgap-card.glow-red:hover    { box-shadow: 0 8px 28px rgba(248,113,113,.15);}
+
+    .sgap-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .sgap-icon {
+      width: 40px; height: 40px; flex-shrink: 0;
+      border-radius: 11px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .si-blue   { background: rgba(79,142,247,.15);  border: 1px solid rgba(79,142,247,.3); }
+    .si-purple { background: rgba(168,85,247,.15);  border: 1px solid rgba(168,85,247,.3); }
+    .si-teal   { background: rgba(6,214,160,.13);   border: 1px solid rgba(6,214,160,.3);  }
+    .si-amber  { background: rgba(251,191,36,.13);  border: 1px solid rgba(251,191,36,.3); }
+    .si-red    { background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.3);}
+
+    .sgap-meta { flex: 1; }
+    .sgap-skill-name {
+      font-size: .97rem;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+    .sgap-priority {
+      font-size: .7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      border-radius: 5px;
+      padding: 2px 8px;
+      display: inline-block;
+    }
+    .sp-high   { background: rgba(248,113,113,.15); color: var(--danger);  border: 1px solid rgba(248,113,113,.25); }
+    .sp-medium { background: rgba(251,146,60,.15);  color: var(--warn);    border: 1px solid rgba(251,146,60,.25);  }
+    .sp-low    { background: rgba(6,214,160,.12);   color: var(--accent3); border: 1px solid rgba(6,214,160,.25);   }
+
+    /* Steps inside gap card */
+    .sgap-steps { list-style: none; margin-bottom: 14px; }
+    .sgap-steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: .8rem;
+      color: #9bacc8;
+      padding: 5px 0;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .sgap-steps li:last-child { border-bottom: none; }
+    .sgap-step-num {
+      width: 18px; height: 18px; flex-shrink: 0;
+      border-radius: 5px;
+      background: rgba(79,142,247,.12);
+      border: 1px solid rgba(79,142,247,.2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .65rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin-top: 1px;
+    }
+
+    /* Resource chip row */
+    .sgap-resources {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,.05);
+    }
+    .sgap-res-chip {
+      background: rgba(79,142,247,.08);
+      border: 1px solid rgba(79,142,247,.2);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sgap-res-chip .chip-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+    .sgap-time-badge {
+      margin-left: auto;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border2);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* Strengths panel */
+    .strengths-panel {
+      background: linear-gradient(135deg, rgba(6,214,160,.06), rgba(79,142,247,.05));
+      border: 1px solid rgba(6,214,160,.2);
+      border-radius: var(--r);
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .strengths-panel h4 {
+      font-size: .82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--accent3);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .strengths-panel h4::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent3);
+      display: inline-block;
+    }
+    .strength-items { display: flex; flex-wrap: wrap; gap: 10px; }
+    .strength-item {
+      background: var(--surface2);
+      border: 1px solid rgba(6,214,160,.2);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .strength-item .si-tick {
+      width: 18px; height: 18px;
+      border-radius: 5px;
+      background: rgba(6,214,160,.15);
+      border: 1px solid rgba(6,214,160,.3);
+      color: var(--accent3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .65rem;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .strength-tip {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* 90-day roadmap */
+    .roadmap-section h4 {
+      font-size: .82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .roadmap-section h4::before {
+      content: '';
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+    }
+    .roadmap { display: flex; flex-direction: column; }
+    .rm-row {
+      display: grid;
+      grid-template-columns: 80px 1fr;
+    }
+    .rm-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 4px;
+      position: relative;
+    }
+    .rm-left::after {
+      content: '';
+      position: absolute;
+      left: 50%; top: 44px; bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--border2), transparent);
+      transform: translateX(-50%);
+    }
+    .rm-row:last-child .rm-left::after { display: none; }
+    .rm-badge {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem; font-weight: 800; color: #fff; flex-shrink: 0;
+    }
+    .rb1 { background: linear-gradient(135deg,#4f8ef7,#a855f7); }
+    .rb2 { background: linear-gradient(135deg,#a855f7,#06d6a0); }
+    .rb3 { background: linear-gradient(135deg,#06d6a0,#fbbf24); }
+    .rm-right {
+      padding: 4px 0 28px 20px;
+    }
+    .rm-right h5 { font-size: .9rem; font-weight: 800; margin-bottom: 4px; }
+    .rm-right p  { font-size: .78rem; color: var(--muted); margin-bottom: 10px; line-height: 1.55; }
+    .rm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rm-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: .72rem;
+      color: var(--muted);
+    }
+    .rm-chip.accent { border-color: rgba(79,142,247,.3); color: var(--accent); background: rgba(79,142,247,.08); }
+
+    /* Error */
+    .error-box {
+      background: rgba(248,113,113,.1);
+      border: 1px solid rgba(248,113,113,.3);
+      border-radius: var(--r2);
+      padding: 14px 18px;
+      color: var(--danger);
+      font-size: .88rem;
+      margin-bottom: 18px;
+      display: none;
+    }
+
+    /* Reset btn */
+    .reset-wrap { text-align: center; margin: 8px 0 32px; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border2);
+      color: var(--text);
+      border-radius: var(--r2);
+      padding: 12px 28px;
+      font-size: .9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Section divider */
+    .section-divider {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin: 32px 0 20px;
+    }
+    .section-divider::before, .section-divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    .section-divider span {
+      font-size: .78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding: 28px 0 18px;
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: 20px;
+    }
+    footer strong { color: var(--accent); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- ── NAV ── -->
+<header>
+  <div class="nav">
+    <div class="nav-logo">SkillBridge AI</div>
+    <span class="nav-badge">IBM Watsonx.ai</span>
+  </div>
+</header>
+
+<!-- ── HERO ── -->
+<div class="hero-section">
+  <div class="hero-eyebrow">AI-Powered Career Intelligence</div>
+  <h1 class="hero-title">
+    Know Your Skill Gaps.<br/>
+    <span class="grad">Bridge Them Fast.</span>
+  </h1>
+  <p class="hero-sub">
+    Upload your resume, choose your dream career, and let IBM Granite AI reveal exactly what skills you need — with a personalized learning roadmap.
+  </p>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num">10+</div><div class="stat-label">Career Tracks</div></div>
+    <div class="stat"><div class="stat-num">AI</div><div class="stat-label">IBM Granite LLM</div></div>
+    <div class="stat"><div class="stat-num">100%</div><div class="stat-label">Personalized</div></div>
+    <div class="stat"><div class="stat-num">Free</div><div class="stat-label">No Sign-up</div></div>
+  </div>
+</div>
+
+<main>
+
+  <!-- ── UPLOAD CARD ── -->
+  <div class="card card-glow" id="upload-card">
+    <div class="card-header">
+      <div class="card-icon ci-blue">📄</div>
+      <div>
+        <h2>Upload Your Resume</h2>
+        <div class="sub">PDF, DOCX, or TXT — max 5 MB</div>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" id="resume-file" accept=".pdf,.docx,.txt" />
+      <div class="upload-icon-wrap">📁</div>
+      <h3>Drop your resume here</h3>
+      <p>or click anywhere in this box to browse</p>
+      <div class="format-pills">
+        <span class="format-pill">PDF</span>
+        <span class="format-pill">DOCX</span>
+        <span class="format-pill">TXT</span>
+      </div>
+      <div class="file-name" id="file-label"></div>
+    </div>
+
+    <div style="margin-top:22px;">
+      <label for="career-select">Target Career Role</label>
+      <div class="select-wrap">
+        <select id="career-select">
+          <option value="">Loading careers...</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top:20px;">
+      <button class="btn btn-primary btn-block" id="analyze-btn" disabled>
+        <span>&#9889;</span> Analyze with IBM Granite AI
+      </button>
+    </div>
+  </div>
+
+  <!-- ── ERROR ── -->
+  <div class="error-box" id="error-box"></div>
+
+  <!-- ── LOADER ── -->
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="spinner-ring"></div>
+      <h3>IBM Granite AI is working...</h3>
+      <p>Analyzing your resume against career requirements</p>
+      <div class="loader-steps">
+        <span class="ls">Extracting Skills</span>
+        <span class="ls">Finding Gaps</span>
+        <span class="ls">Building Roadmap</span>
+        <span class="ls">Generating Tips</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RESULTS ── -->
+  <div id="results">
+
+    <!-- Overview -->
+    <div class="card card-glow">
+      <div class="card-header">
+        <div class="card-icon ci-blue">&#128202;</div>
+        <div><h2>Career Readiness Overview</h2><div class="sub">Powered by IBM Granite Analysis</div></div>
+      </div>
+      <div class="overview-grid">
+        <div class="gauge-wrap">
+          <svg width="160" height="160" viewBox="0 0 160 160">
+            <circle cx="80" cy="80" r="66" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="14"/>
+            <circle id="gauge-arc" cx="80" cy="80" r="66" fill="none"
+                    stroke="url(#gaugeGrad)" stroke-width="14"
+                    stroke-dasharray="414.69" stroke-dashoffset="414.69"
+                    stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%"   stop-color="#4f8ef7"/>
+                <stop offset="100%" stop-color="#a855f7"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-num"><span id="readiness-num">0</span>%</div>
+            <div class="gauge-label">Readiness</div>
+          </div>
+        </div>
+
+        <div class="overview-info">
+          <h3 id="candidate-name">—</h3>
+          <div class="role" id="career-goal-label">—</div>
+          <div class="meta-chips">
+            <span class="meta-chip" id="exp-level">—</span>
+            <span class="meta-chip" id="education-label">—</span>
+          </div>
+          <div class="prog-row">
+            <div class="prog-header"><span>Skill Match</span><span id="match-pct">0%</span></div>
+            <div class="prog-track"><div class="prog-fill green" id="match-bar" style="width:0%"></div></div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-header"><span>Skill Gaps</span><span id="gap-pct">0%</span></div>
+            <div class="prog-track"><div class="prog-fill" id="gap-bar" style="width:0%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Summary -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon ci-purple">&#129302;</div>
+        <div><h2>AI Career Assessment</h2><div class="sub">Personalized summary from IBM Granite</div></div>
+      </div>
+      <div class="summary-card" id="ai-summary"></div>
+    </div>
+
+    <!-- Skills -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon ci-green">&#9989;</div>
+        <div><h2>Skills Assessment</h2><div class="sub">What you have vs. what you need</div></div>
+      </div>
+      <div class="skills-split">
+        <div class="skills-panel">
+          <h4><span class="dot-green"></span>&nbsp;Skills You Have</h4>
+          <div class="skill-wrap" id="matched-skills"></div>
+        </div>
+        <div class="skills-panel">
+          <h4><span class="dot-red"></span>&nbsp;Skill Gaps to Fill</h4>
+          <div class="skill-wrap" id="gap-skills"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Learning Path -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon ci-purple">&#128640;</div>
+        <div><h2>AI-Generated Learning Path</h2><div class="sub">Prioritized courses to close your skill gaps</div></div>
+      </div>
+      <div class="lp-grid" id="lp-grid"></div>
+    </div>
+
+    <!-- Career Tips -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon ci-gold">&#128161;</div>
+        <div><h2>Personalized Career Tips</h2><div class="sub">AI-curated advice for your journey</div></div>
+      </div>
+      <div class="tips-grid" id="tips-grid"></div>
+    </div>
+
+    <!-- ── HOW TO IMPROVE — dynamic, resume-specific ── -->
+    <div class="section-divider"><span>Your Personal Skill Improvement Plan</span></div>
+    <div class="card card-glow" id="improve-dynamic-card">
+      <div class="card-header">
+        <div class="card-icon ci-green">&#127775;</div>
+        <div>
+          <h2>How to Improve Your Skills</h2>
+          <div class="sub" id="improve-subtitle">Based on gaps found in your resume</div>
+        </div>
+      </div>
+      <div id="improve-dynamic-content"></div>
+    </div>
+
+    <div class="reset-wrap">
+      <button class="btn-outline" id="reset-btn">&#8635; Analyze Another Resume</button>
+    </div>
+
+  </div><!-- /#results -->
+
+</main>
+
+<footer>
+  Made with <strong>IBM Bob</strong> &nbsp;&middot;&nbsp; Powered by IBM Granite 8b Code Instruct on Watsonx.ai
+</footer>
+
+<script>
+  const API_BASE = "http://localhost:5000";
+
+  // ── Load careers
+  const ALL_CAREERS = [
+    "Data Scientist", "Software Engineer", "Frontend Developer",
+    "Backend Developer", "DevOps Engineer", "Cybersecurity Analyst",
+    "Product Manager", "Cloud Architect", "Machine Learning Engineer",
+    "Full Stack Developer"
+  ];
+
+  // Populate immediately so dropdown is never empty
+  function populateCareers(list) {
+    document.getElementById("career-select").innerHTML =
+      list.map(c => `<option value="${c}">${c}</option>`).join("");
+  }
+  populateCareers(ALL_CAREERS);
+
+  // Also try to refresh from server (may add future careers)
+  async function loadCareers() {
+    try {
+      const res  = await fetch(`${API_BASE}/api/careers`);
+      const data = await res.json();
+      if (data.careers && data.careers.length) populateCareers(data.careers);
+    } catch { /* already populated from ALL_CAREERS above */ }
+  }
+  loadCareers();
+
+  // ── File pick / drag
+  const dropZone  = document.getElementById("drop-zone");
+  const fileInput = document.getElementById("resume-file");
+  const fileLabel = document.getElementById("file-label");
+  const analyzeBtn= document.getElementById("analyze-btn");
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files.length) {
+      fileLabel.textContent = "Attached: " + fileInput.files[0].name;
+      analyzeBtn.disabled   = false;
+    }
+  });
+
+  ["dragover","dragleave","drop"].forEach(evt =>
+    dropZone.addEventListener(evt, e => {
+      e.preventDefault();
+      dropZone.classList.toggle("dragover", evt === "dragover");
+      if (evt === "drop" && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileLabel.textContent = "Attached: " + e.dataTransfer.files[0].name;
+        analyzeBtn.disabled   = false;
+      }
+    })
+  );
+
+  // ── Skill knowledge base: per-skill improvement steps + resources
+  const SKILL_KB = {
+    "Machine Learning":      { icon:"&#129302;", steps:["Learn linear algebra & statistics basics (Khan Academy)","Complete Andrew Ng ML course on Coursera","Implement 5 algorithms from scratch in Python","Kaggle competitions — start with Titanic dataset","Build an end-to-end ML project & deploy on Hugging Face"], resources:["Coursera ML Specialization","fast.ai (free)","Kaggle Learn","Google ML Crash Course"], cert:"TensorFlow Developer Certificate" },
+    "Deep Learning":         { icon:"&#129504;", steps:["Master NumPy & PyTorch fundamentals","Complete fast.ai Practical Deep Learning (free)","Implement CNN, RNN, Transformer from scratch","Train models on real datasets (MNIST → ImageNet)","Fine-tune a pre-trained LLM on custom data"], resources:["fast.ai","DeepLearning.AI Specialization","PyTorch Docs","Papers With Code"], cert:"DeepLearning.AI TensorFlow Cert" },
+    "Python":                { icon:"&#128013;", steps:["Master Python basics: lists, dicts, functions, OOP","Learn standard library — os, json, datetime, pathlib","Practice on HackerRank Python track daily","Build 3 CLI projects (calculator, file organizer, scraper)","Learn async/await, decorators, generators"], resources:["Python.org docs","freeCodeCamp Python","Real Python","Automate the Boring Stuff (free)"], cert:"PCEP — Certified Entry-Level Python" },
+    "SQL":                   { icon:"&#128200;", steps:["Learn SELECT, WHERE, JOIN, GROUP BY fundamentals","Practice window functions: ROW_NUMBER, LAG, LEAD","Complete Mode Analytics SQL tutorial (free)","Solve 30 LeetCode SQL problems","Build a data analysis project with PostgreSQL"], resources:["SQLZoo (free)","Mode SQL Tutorial","LeetCode SQL","W3Schools SQL"], cert:"Oracle Database SQL Certified Associate" },
+    "Data Visualization":    { icon:"&#128202;", steps:["Master Matplotlib & Seaborn in Python","Learn interactive charts with Plotly / Dash","Study Tableau Public fundamentals (free)","Recreate 10 charts from real datasets","Publish a data story on Tableau Public"], resources:["Matplotlib docs","Plotly tutorials","Tableau Public","DataCamp Data Viz"], cert:"Tableau Desktop Specialist" },
+    "TensorFlow":            { icon:"&#128293;", steps:["Install TensorFlow and run first model in Colab","Build image classifier with tf.keras","Learn TF data pipeline & tf.data API","Deploy a model with TensorFlow Serving","Contribute to a TF project on GitHub"], resources:["TensorFlow.org tutorials","Coursera TF Developer","TF Playground","Keras docs"], cert:"TensorFlow Developer Certificate" },
+    "PyTorch":               { icon:"&#128293;", steps:["Understand tensors and autograd","Build a neural net from scratch with nn.Module","Implement training loops & validation","Learn DataLoader & custom Dataset classes","Fine-tune a HuggingFace model with PyTorch"], resources:["PyTorch.org tutorials","fast.ai","HuggingFace course (free)","Deep Learning with PyTorch (free book)"], cert:"AWS ML Specialty (covers PyTorch)" },
+    "NLP":                   { icon:"&#128172;", steps:["Learn tokenization, stemming, lemmatization","Build a sentiment classifier with scikit-learn","Study word embeddings: Word2Vec, GloVe, FastText","Fine-tune BERT for text classification","Build a RAG chatbot with LangChain"], resources:["HuggingFace NLP Course (free)","Stanford CS224N","spaCy course (free)","Coursera NLP Specialization"], cert:"HuggingFace Certificate" },
+    "Feature Engineering":   { icon:"&#128736;", steps:["Learn missing value imputation strategies","Practice encoding: one-hot, label, target encoding","Create interaction features & polynomial features","Study feature selection: RFE, SHAP, correlation","Complete Kaggle Feature Engineering course (free)"], resources:["Kaggle Feature Engineering Course","Hands-On ML book","sklearn docs","Towards Data Science articles"], cert:"Kaggle Competition Expert rank" },
+    "Model Deployment":      { icon:"&#128640;", steps:["Wrap a model in a Flask or FastAPI endpoint","Containerize with Docker","Deploy to cloud: Hugging Face Spaces (free) or AWS","Set up basic model monitoring with logs","Learn CI/CD pipeline for ML models"], resources:["FastAPI docs","Docker Getting Started","Hugging Face Spaces","Full Stack Deep Learning (free)"], cert:"AWS Machine Learning Specialty" },
+    "A/B Testing":           { icon:"&#127922;", steps:["Study hypothesis testing, p-values, confidence intervals","Learn t-tests, chi-square tests in Python (scipy)","Design an A/B test from scratch for a product","Analyze real experiment data on Kaggle","Read Trustworthy Online Controlled Experiments book"], resources:["Khan Academy Statistics","Udacity A/B Testing course (free)","scipy.stats docs","Evan Miller A/B tools"], cert:"Google Analytics Certification" },
+    "Statistics":            { icon:"&#128291;", steps:["Revise probability, distributions, Bayes theorem","Learn regression analysis in Python (statsmodels)","Study CLT, sampling distributions, confidence intervals","Complete Khan Academy Statistics & Probability","Implement statistical tests on real datasets"], resources:["Khan Academy Statistics (free)","StatQuest YouTube (free)","Think Stats (free book)","Coursera Statistics with Python"], cert:"SAS Statistical Business Analyst" },
+    "Docker":                { icon:"&#128736;", steps:["Install Docker & run first container","Write a Dockerfile for a Python/Node app","Learn docker-compose for multi-service apps","Push images to Docker Hub","Understand volumes, networks, and environment variables"], resources:["Docker docs","Play with Docker (free)","TechWorld with Nana YouTube","Udemy Docker Mastery"], cert:"Docker Certified Associate" },
+    "Kubernetes":            { icon:"&#128640;", steps:["Learn Pods, Deployments, Services, ConfigMaps","Set up a local cluster with minikube","Deploy a containerized app end-to-end","Learn Helm charts for app packaging","Study auto-scaling and rolling updates"], resources:["Kubernetes.io docs","KodeKloud free labs","TechWorld with Nana YouTube","CKA Study Guide"], cert:"Certified Kubernetes Administrator (CKA)" },
+    "AWS":                   { icon:"&#9729;&#65039;", steps:["Start with AWS Free Tier account","Complete AWS Cloud Practitioner prep (free)","Learn core services: EC2, S3, RDS, Lambda","Build a 3-tier web app on AWS","Study IAM, VPC, CloudWatch for production"], resources:["AWS Skill Builder (free)","A Cloud Guru","freeCodeCamp AWS course (YouTube)","AWS Well-Architected Labs"], cert:"AWS Cloud Practitioner" },
+    "Azure":                 { icon:"&#9729;&#65039;", steps:["Create a free Azure account (12 months free)","Complete AZ-900 Azure Fundamentals prep","Learn Azure App Service, Blob Storage, SQL","Deploy a web app on Azure App Service","Study Azure Active Directory & security"], resources:["Microsoft Learn (free)","AZ-900 Study Guide","John Savill YouTube","Udemy AZ-900 course"], cert:"AZ-900 Azure Fundamentals" },
+    "React":                 { icon:"&#9889;", steps:["Learn JSX, components, props, state fundamentals","Master hooks: useState, useEffect, useContext","Build a full CRUD app with React + REST API","Learn React Router for multi-page apps","Add state management with Zustand or Redux Toolkit"], resources:["React.dev docs (free)","freeCodeCamp React","Scrimba React course","Full Stack Open (free)"], cert:"Meta Front-End Developer (Coursera)" },
+    "Node.js":               { icon:"&#128279;", steps:["Understand event loop and async programming","Build a REST API with Express.js","Learn middleware, routing, and error handling","Connect to MongoDB with Mongoose","Secure API with JWT authentication"], resources:["Node.js docs","The Odin Project","freeCodeCamp Node","Full Stack Open (free)"], cert:"OpenJS Node.js Application Developer" },
+    "System Design":         { icon:"&#127963;&#65039;", steps:["Study scalability: horizontal vs vertical scaling","Learn load balancing, caching (Redis), CDNs","Design URL shortener, rate limiter, news feed","Read Designing Data-Intensive Applications book","Practice mock system design interviews on Exponent"], resources:["System Design Primer (GitHub, free)","ByteByteGo newsletter","Grokking System Design","Exponent mock interviews"], cert:"AWS Solutions Architect Associate" },
+    "Git":                   { icon:"&#128293;", steps:["Master commit, branch, merge, rebase","Learn GitHub flow and pull request workflow","Resolve merge conflicts confidently","Set up GitHub Actions for basic CI","Contribute to an open-source project"], resources:["Pro Git book (free)","GitHub Skills (free)","Atlassian Git tutorials","Oh My Git! game"], cert:"GitHub Foundations Certification" },
+    "Linux":                 { icon:"&#128187;", steps:["Learn file system, permissions, users & groups","Master bash scripting — loops, conditionals, functions","Use ssh, scp, rsync for remote work","Set up a LAMP stack on a Linux VM","Practice on OverTheWire Bandit (gamified)"], resources:["Linux Journey (free)","The Linux Command Line (free book)","OverTheWire Bandit","TryHackMe Linux rooms"], cert:"CompTIA Linux+" },
+    "CI/CD":                 { icon:"&#9881;&#65039;", steps:["Understand pipelines: build → test → deploy","Set up GitHub Actions workflow from scratch","Add automated tests to the pipeline","Learn Docker integration in CI","Deploy to cloud on merge to main"], resources:["GitHub Actions docs (free)","GitLab CI tutorial","CircleCI learning","DevOps with GitHub Actions course"], cert:"GitHub Actions Certification" },
+    "REST APIs":             { icon:"&#128257;", steps:["Understand HTTP methods, status codes, headers","Design RESTful endpoints following best practices","Build a CRUD API in Flask or Express","Add authentication with JWT & OAuth2","Document API with Swagger/OpenAPI"], resources:["MDN Web Docs (free)","Postman Learning Center (free)","FastAPI docs","REST API Design Rulebook"], cert:"Postman API Fundamentals Expert" },
+    "Network Security":      { icon:"&#128274;", steps:["Learn OSI model and TCP/IP stack deeply","Study common attacks: MITM, DDOS, SQL injection","Set up a basic firewall rule set on Linux","Practice on TryHackMe Pre-Security path (free)","Earn CompTIA Security+ cert"], resources:["TryHackMe (free tier)","Professor Messer Security+ (free)","Cybrary free courses","OWASP Top 10 docs"], cert:"CompTIA Security+" },
+    "Penetration Testing":   { icon:"&#128295;", steps:["Learn reconnaissance: OSINT, Nmap scanning","Study exploitation with Metasploit on lab VMs","Practice on Hack The Box (free)","Learn web app pentesting: Burp Suite basics","Build a pentest report for a practice target"], resources:["TryHackMe (free)","Hack The Box (free)","PortSwigger Web Security Academy (free)","TCM Security courses"], cert:"CompTIA PenTest+ or eJPT" },
+    "HTML":                  { icon:"&#127760;", steps:["Master all semantic HTML5 elements","Build 5 web page layouts from designs","Learn HTML forms, validation, accessibility","Study SEO meta tags and structured data","Build a portfolio page with pure HTML"], resources:["MDN HTML docs (free)","freeCodeCamp HTML","The Odin Project","W3Schools"], cert:"freeCodeCamp Responsive Web Design" },
+    "CSS":                   { icon:"&#127912;", steps:["Master flexbox and CSS Grid thoroughly","Learn CSS variables, animations, and transitions","Practice responsive design with media queries","Recreate 10 UI components from Dribbble","Build a full landing page from a Figma design"], resources:["CSS Tricks (free)","Kevin Powell YouTube (free)","freeCodeCamp CSS","Flexbox Froggy game"], cert:"freeCodeCamp Responsive Web Design" },
+    "JavaScript":            { icon:"&#128421;&#65039;", steps:["Master DOM manipulation and events","Learn async JS: promises, async/await, fetch","Study ES6+: arrow functions, destructuring, modules","Build 5 vanilla JS projects (todo, calculator, quiz)","Learn basic TypeScript for type safety"], resources:["javascript.info (free)","freeCodeCamp JS","The Odin Project","Eloquent JavaScript (free book)"], cert:"freeCodeCamp JavaScript Algorithms" },
+    "TypeScript":            { icon:"&#128421;&#65039;", steps:["Install TypeScript and configure tsconfig","Learn basic types, interfaces, and type aliases","Add types to an existing JavaScript project","Use TypeScript with React or Node.js","Study generics, decorators, and utility types"], resources:["TypeScript.org docs (free)","Total TypeScript (free tier)","Execute Program TypeScript","Matt Pocock courses"], cert:"None official — GitHub portfolio is best proof" },
+    "Agile/Scrum":           { icon:"&#128203;", steps:["Read the Scrum Guide (free, 13 pages)","Shadow a sprint planning and retrospective meeting","Use Jira or Trello for a personal project","Take a free Scrum fundamentals course online","Practice writing user stories with acceptance criteria"], resources:["Scrum.org Scrum Guide (free)","Atlassian Agile Coach (free)","Coursera Agile with Atlassian Jira","Scrum Master Toolbox Podcast"], cert:"Professional Scrum Master I (PSM I)" },
+    "Cloud (AWS/Azure/GCP)": { icon:"&#9729;&#65039;", steps:["Create a free tier account on AWS or GCP","Deploy a static website to S3 or Cloud Storage","Learn serverless: Lambda or Cloud Functions","Set up a managed database (RDS / Cloud SQL)","Study cloud cost optimization basics"], resources:["AWS Skill Builder (free)","Google Cloud Skills Boost (free credits)","Microsoft Learn (free)","A Cloud Guru trial"], cert:"AWS Cloud Practitioner or GCP Associate Cloud Engineer" },
+    "GraphQL":               { icon:"&#128257;", steps:["Understand GraphQL schema, queries, mutations","Build a GraphQL server with Apollo Server","Connect to a database and expose CRUD operations","Add authentication and authorization","Compare REST vs GraphQL trade-offs on real project"], resources:["GraphQL.org docs (free)","HowToGraphQL (free)","Apollo Docs","The Guild GraphQL resources"], cert:"Apollo Graph Developer — Associate" },
+    "Terraform":             { icon:"&#9881;&#65039;", steps:["Understand IaC concepts and Terraform workflow","Write first .tf file to provision an EC2 instance","Learn state management and remote backends","Use modules to organize infrastructure code","Set up Terraform in a CI/CD pipeline"], resources:["Terraform docs (free)","HashiCorp Learn (free)","TechWorld with Nana YouTube","Udemy Terraform Bootcamp"], cert:"HashiCorp Terraform Associate" },
+    "Ansible":               { icon:"&#9881;&#65039;", steps:["Learn YAML and Ansible inventory basics","Write first playbook to configure a Linux server","Use roles for reusable automation","Test playbooks with Molecule","Integrate Ansible with a CI/CD pipeline"], resources:["Ansible.com docs (free)","Red Hat Ansible Automation (free)","TechWorld with Nana YouTube","Udemy Ansible course"], cert:"Red Hat Certified Specialist in Ansible Automation" },
+  };
+
+  const GLOWS    = ["glow-blue","glow-purple","glow-teal","glow-amber","glow-red"];
+  const SI_ICONS = ["si-blue","si-purple","si-teal","si-amber","si-red"];
+
+  // ── Analyze
+  analyzeBtn.addEventListener("click", async () => {
+    const file       = fileInput.files[0];
+    const careerGoal = document.getElementById("career-select").value;
+    if (!file) return;
+
+    showError("");
+    document.getElementById("results").style.display = "none";
+    document.getElementById("loader").style.display  = "block";
+    analyzeBtn.disabled = true;
+
+    const fd = new FormData();
+    fd.append("resume", file);
+    fd.append("career_goal", careerGoal);
+
+    try {
+      const res  = await fetch(`${API_BASE}/api/analyze`, { method:"POST", body:fd });
+      const data = await res.json();
+      if (!res.ok || data.error) { showError(data.error || "Analysis failed."); return; }
+      renderResults(data);
+    } catch {
+      showError("Cannot reach the server. Make sure app.py is running on port 5000.");
+    } finally {
+      document.getElementById("loader").style.display = "none";
+      analyzeBtn.disabled = false;
+    }
+  });
+
+  // ── Render all results
+  function renderResults(d) {
+    // Overview
+    document.getElementById("candidate-name").textContent    = d.candidate_name  || "Candidate";
+    document.getElementById("career-goal-label").textContent = "Target Role: " + (d.career_goal || "");
+    document.getElementById("exp-level").textContent         = d.experience_level || "—";
+    document.getElementById("education-label").textContent   = d.education        || "—";
+
+    // Gauge
+    const score  = d.readiness_score || 0;
+    const circum = 2 * Math.PI * 66;
+    document.getElementById("readiness-num").textContent = score;
+    const arc = document.getElementById("gauge-arc");
+    arc.style.transition       = "stroke-dashoffset 1.4s cubic-bezier(.4,0,.2,1)";
+    arc.style.strokeDashoffset = circum - (circum * score / 100);
+
+    const matchPct = 100 - (d.gap_percentage || 0);
+    const gapPct   = d.gap_percentage || 0;
+    document.getElementById("match-pct").textContent = matchPct + "%";
+    document.getElementById("gap-pct").textContent   = gapPct   + "%";
+    setTimeout(() => {
+      document.getElementById("match-bar").style.width = matchPct + "%";
+      document.getElementById("gap-bar").style.width   = gapPct   + "%";
+    }, 150);
+
+    // Summary
+    document.getElementById("ai-summary").textContent = d.summary || "";
+
+    // Skills
+    document.getElementById("matched-skills").innerHTML =
+      (d.matched_skills||[]).map(s=>`<span class="skill-tag tag-have">${s}</span>`).join("") ||
+      `<span style="color:var(--muted);font-size:.82rem">None detected</span>`;
+    document.getElementById("gap-skills").innerHTML =
+      (d.skill_gaps||[]).map(s=>`<span class="skill-tag tag-miss">${s}</span>`).join("") ||
+      `<span style="color:var(--accent3);font-size:.82rem">No gaps — ready to apply!</span>`;
+
+    // Learning Path — rich cards with course name, platform link, enroll button
+    const lpGrid = document.getElementById("lp-grid");
+
+    // Platform icon map
+    const platformIcons = {
+      "coursera":"&#127891;", "udemy":"&#127909;", "edx":"&#127979;",
+      "youtube":"&#127916;", "kaggle":"&#128200;", "freecodecamp":"&#128293;",
+      "linkedin":"&#128279;", "pluralsight":"&#128218;", "ibm":"&#129302;",
+      "fast.ai":"&#9889;", "huggingface":"&#129303;", "github":"&#128037;",
+      "aws":"&#9729;", "microsoft":"&#127760;", "google":"&#128269;",
+      "tryhackme":"&#128737;", "hackthebox":"&#128295;", "stanford":"&#127982;",
+      "mit":"&#127982;", "udacity":"&#127891;", "default":"&#128218;"
+    };
+
+    function getPlatformIcon(platform) {
+      const pl = (platform||"").toLowerCase();
+      for (const [k,v] of Object.entries(platformIcons)) {
+        if (pl.includes(k)) return v;
+      }
+      return platformIcons.default;
+    }
+
+    lpGrid.innerHTML = (d.learning_path||[]).map(item => {
+      const pc       = (item.priority||"medium").toLowerCase();
+      const url      = getCourseURL(item.skill, item.resource, item.platform);
+      const platIcon = getPlatformIcon(item.platform);
+      const platUrl  = getCourseURL(item.skill, "", item.platform);
+      return `
+      <div class="lp-item p-${pc}-bar">
+        <div class="lp-top">
+          <span class="lp-priority-badge p-${pc}">${item.priority} Priority</span>
+          <span class="lp-skill-name">${item.skill}</span>
+        </div>
+        <div class="lp-course-row">
+          <div class="lp-course-icon">${platIcon}</div>
+          <div class="lp-course-info">
+            <div class="lp-course-name">${item.resource}</div>
+            <a href="${platUrl}" target="_blank" rel="noopener" class="lp-platform-link">
+              ${item.platform} &#8599;
+            </a>
+          </div>
+        </div>
+        <div class="lp-footer">
+          <span class="lp-time">${item.estimated_time}</span>
+          <a href="${url}" target="_blank" rel="noopener" class="enroll-btn">
+            Enroll Now &#8599;
+          </a>
+        </div>
+      </div>`;
+    }).join("") || `<div style="color:var(--muted);font-size:.85rem;padding:16px">No learning path generated.</div>`;
+
+    // Tips
+    const tipsGrid = document.getElementById("tips-grid");
+    tipsGrid.innerHTML = (d.career_tips||[]).map((t,i)=>`
+      <div class="tip-card">
+        <div class="tip-num">${i+1}</div>
+        <div class="tip-text">${t}</div>
+      </div>`).join("") || `<div style="color:var(--muted);font-size:.85rem">No tips available.</div>`;
+
+    // Dynamic skill improvement section
+    renderImproveSection(d);
+
+    document.getElementById("results").style.display = "block";
+    document.getElementById("results").scrollIntoView({ behavior:"smooth" });
+  }
+
+
+  // ── Course URL resolver — maps skill + platform/resource → real enroll page
+  function getCourseURL(skill, resource, platform) {
+    const s = (skill    || "").toLowerCase();
+    const r = (resource || "").toLowerCase();
+    const p = (platform || "").toLowerCase();
+
+    // Exact resource matches
+    const RU = {
+      "machine learning specialization":       "https://www.coursera.org/specializations/machine-learning-introduction",
+      "deep learning specialization":          "https://www.coursera.org/specializations/deep-learning",
+      "ml specialization":                     "https://www.coursera.org/specializations/machine-learning-introduction",
+      "andrew ng":                             "https://www.coursera.org/specializations/machine-learning-introduction",
+      "tensorflow developer":                  "https://www.coursera.org/professional-certificates/tensorflow-in-practice",
+      "practical deep learning":               "https://course.fast.ai/",
+      "huggingface nlp course":                "https://huggingface.co/learn/nlp-course/",
+      "hugging face":                          "https://huggingface.co/learn/nlp-course/",
+      "kaggle feature engineering":            "https://www.kaggle.com/learn/feature-engineering",
+      "kaggle learn":                          "https://www.kaggle.com/learn",
+      "full stack deep learning":              "https://fullstackdeeplearning.com/",
+      "aws cloud practitioner":                "https://aws.amazon.com/certification/certified-cloud-practitioner/",
+      "aws skill builder":                     "https://skillbuilder.aws/",
+      "az-900":                                "https://learn.microsoft.com/en-us/certifications/azure-fundamentals/",
+      "microsoft learn":                       "https://learn.microsoft.com/en-us/training/",
+      "google cloud skills boost":             "https://cloudskillsboost.google/",
+      "google ml crash course":                "https://developers.google.com/machine-learning/crash-course",
+      "cs50":                                  "https://cs50.harvard.edu/x/",
+      "freecodecamp":                          "https://www.freecodecamp.org/learn",
+      "freeCodeCamp":                          "https://www.freecodecamp.org/learn",
+      "the odin project":                      "https://www.theodinproject.com/",
+      "full stack open":                       "https://fullstackopen.com/en/",
+      "react.dev":                             "https://react.dev/learn",
+      "meta front-end developer":              "https://www.coursera.org/professional-certificates/meta-front-end-developer",
+      "javascript.info":                       "https://javascript.info/",
+      "eloquent javascript":                   "https://eloquentjavascript.net/",
+      "docker docs":                           "https://docs.docker.com/get-started/",
+      "play with docker":                      "https://labs.play-with-docker.com/",
+      "kubernetes.io":                         "https://kubernetes.io/docs/tutorials/",
+      "kodekloud":                             "https://kodekloud.com/",
+      "terraform docs":                        "https://developer.hashicorp.com/terraform/tutorials",
+      "hashicorp learn":                       "https://developer.hashicorp.com/terraform/tutorials",
+      "system design primer":                  "https://github.com/donnemartin/system-design-primer",
+      "pro git":                               "https://git-scm.com/book/en/v2",
+      "github skills":                         "https://skills.github.com/",
+      "sqlzoo":                                "https://sqlzoo.net/",
+      "mode sql tutorial":                     "https://mode.com/sql-tutorial/",
+      "leetcode sql":                          "https://leetcode.com/studyplan/top-sql-50/",
+      "tryhackme":                             "https://tryhackme.com/",
+      "hack the box":                          "https://www.hackthebox.com/",
+      "portswigger":                           "https://portswigger.net/web-security",
+      "ibm skillsbuild":                       "https://skillsbuild.org/",
+      "statquest":                             "https://www.youtube.com/@statquest",
+      "stanford cs224n":                       "https://web.stanford.edu/class/cs224n/",
+      "spacy course":                          "https://course.spacy.io/en",
+      "linux journey":                         "https://linuxjourney.com/",
+      "overthewire":                           "https://overthewire.org/wargames/bandit/",
+      "graphql.org":                           "https://graphql.org/learn/",
+      "howtographql":                          "https://www.howtographql.com/",
+      "ansible docs":                          "https://docs.ansible.com/",
+      "scrum guide":                           "https://www.scrum.org/resources/scrum-guide",
+      "github actions":                        "https://docs.github.com/en/actions",
+      "postman learning":                      "https://learning.postman.com/",
+      "mlops specialization":                  "https://www.coursera.org/specializations/machine-learning-engineering-for-production-mlops",
+      "khan academy":                          "https://www.khanacademy.org/math/statistics-probability",
+      "udacity a/b testing":                   "https://www.udacity.com/course/ab-testing--ud257",
+      "google product management":             "https://www.coursera.org/professional-certificates/google-project-management",
+      "pytorch tutorial":                      "https://pytorch.org/tutorials/",
+      "pytorch.org":                           "https://pytorch.org/tutorials/",
+    };
+    for (const [k, u] of Object.entries(RU)) { if (r.includes(k.toLowerCase())) return u; }
+
+    // Skill-based fallbacks
+    const SU = {
+      "machine learning":          "https://www.coursera.org/specializations/machine-learning-introduction",
+      "deep learning":             "https://www.coursera.org/specializations/deep-learning",
+      "python":                    "https://www.freecodecamp.org/learn/scientific-computing-with-python/",
+      "sql":                       "https://sqlzoo.net/",
+      "data visualization":        "https://www.kaggle.com/learn/data-visualization",
+      "tensorflow":                "https://www.coursera.org/professional-certificates/tensorflow-in-practice",
+      "pytorch":                   "https://pytorch.org/tutorials/",
+      "nlp":                       "https://huggingface.co/learn/nlp-course/",
+      "feature engineering":       "https://www.kaggle.com/learn/feature-engineering",
+      "model deployment":          "https://fullstackdeeplearning.com/",
+      "a/b testing":               "https://www.udacity.com/course/ab-testing--ud257",
+      "statistics":                "https://www.khanacademy.org/math/statistics-probability",
+      "docker":                    "https://docs.docker.com/get-started/",
+      "kubernetes":                "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+      "aws":                       "https://skillbuilder.aws/",
+      "azure":                     "https://learn.microsoft.com/en-us/training/",
+      "gcp":                       "https://cloudskillsboost.google/",
+      "react":                     "https://react.dev/learn",
+      "node.js":                   "https://nodejs.org/en/learn",
+      "system design":             "https://github.com/donnemartin/system-design-primer",
+      "git":                       "https://skills.github.com/",
+      "linux":                     "https://linuxjourney.com/",
+      "ci/cd":                     "https://docs.github.com/en/actions",
+      "rest apis":                 "https://learning.postman.com/",
+      "network security":          "https://tryhackme.com/",
+      "penetration testing":       "https://tryhackme.com/",
+      "html":                      "https://www.freecodecamp.org/learn/2022/responsive-web-design/",
+      "css":                       "https://www.freecodecamp.org/learn/2022/responsive-web-design/",
+      "javascript":                "https://javascript.info/",
+      "typescript":                "https://www.typescriptlang.org/docs/",
+      "agile":                     "https://www.scrum.org/resources/scrum-guide",
+      "agile/scrum":               "https://www.scrum.org/resources/scrum-guide",
+      "graphql":                   "https://graphql.org/learn/",
+      "terraform":                 "https://developer.hashicorp.com/terraform/tutorials",
+      "ansible":                   "https://docs.ansible.com/",
+      "java":                      "https://www.udemy.com/courses/search/?q=java+programming",
+      "data structures":           "https://www.coursera.org/specializations/data-structures-algorithms",
+      "algorithms":                "https://www.coursera.org/specializations/data-structures-algorithms",
+      "monitoring":                "https://www.udemy.com/courses/search/?q=prometheus+grafana",
+      "security":                  "https://tryhackme.com/",
+      "databases":                 "https://sqlzoo.net/",
+      "shell scripting":           "https://www.learnshell.org/",
+      "product strategy":          "https://www.coursera.org/professional-certificates/google-project-management",
+      "roadmapping":               "https://www.coursera.org/professional-certificates/google-project-management",
+      "user research":             "https://www.coursera.org/learn/ux-design-fundamentals",
+      "data analysis":             "https://www.kaggle.com/learn/pandas",
+      "wireframing":               "https://www.coursera.org/learn/wireframes-low-fidelity-designs",
+      "serverless":                "https://aws.amazon.com/serverless/getting-started/",
+      "infrastructure as code":    "https://developer.hashicorp.com/terraform/tutorials",
+      "containers":                "https://docs.docker.com/get-started/",
+      "networking":                "https://www.coursera.org/learn/computer-networking",
+      "cryptography":              "https://www.coursera.org/learn/crypto",
+      "incident response":         "https://www.coursera.org/learn/cyber-incident-response",
+      "siem":                      "https://www.udemy.com/courses/search/?q=siem+splunk",
+      "mlops":                     "https://www.coursera.org/specializations/machine-learning-engineering-for-production-mlops",
+      "performance optimization":  "https://web.dev/learn/performance",
+      "accessibility":             "https://www.udacity.com/course/web-accessibility--ud891",
+      "responsive design":         "https://www.freecodecamp.org/learn/2022/responsive-web-design/",
+      "cloud (aws/azure/gcp)":     "https://skillbuilder.aws/",
+      "cloud platforms":           "https://skillbuilder.aws/",
+    };
+    if (SU[s]) return SU[s];
+
+    // Platform fallback with search
+    const q = encodeURIComponent(skill || resource || "");
+    if (p.includes("coursera"))     return `https://www.coursera.org/search?query=${q}`;
+    if (p.includes("udemy"))        return `https://www.udemy.com/courses/search/?q=${q}`;
+    if (p.includes("edx"))          return `https://www.edx.org/search?q=${q}`;
+    if (p.includes("youtube"))      return `https://www.youtube.com/results?search_query=${q}+tutorial`;
+    if (p.includes("kaggle"))       return `https://www.kaggle.com/learn`;
+    if (p.includes("freecodecamp")) return `https://www.freecodecamp.org/learn`;
+    if (p.includes("linkedin"))     return `https://www.linkedin.com/learning/search?keywords=${q}`;
+    if (p.includes("pluralsight"))  return `https://www.pluralsight.com/search?q=${q}`;
+    if (p.includes("ibm"))          return `https://skillsbuild.org/`;
+    if (p.includes("fast.ai"))      return `https://course.fast.ai/`;
+    if (p.includes("huggingface"))  return `https://huggingface.co/learn`;
+    if (p.includes("github"))       return `https://skills.github.com/`;
+    if (p.includes("aws"))          return `https://skillbuilder.aws/`;
+    if (p.includes("microsoft"))    return `https://learn.microsoft.com/en-us/training/`;
+    if (p.includes("google"))       return `https://cloudskillsboost.google/`;
+
+    return `https://www.google.com/search?q=${encodeURIComponent((resource||skill)+" online course enroll")}`;
+  }
+
+
+  // ── Build the resume-specific skill improvement section
+  function renderImproveSection(d) {
+    const gaps     = d.skill_gaps     || [];
+    const matched  = d.matched_skills || [];
+    const lpMap    = {};
+    (d.learning_path||[]).forEach(item => { lpMap[item.skill] = item; });
+    const career   = d.career_goal    || "your target role";
+    const name     = d.candidate_name || "You";
+
+    document.getElementById("improve-subtitle").textContent =
+      gaps.length
+        ? `${gaps.length} skill gap${gaps.length>1?"s":""} identified for ${career} — here's your exact action plan`
+        : `Great profile for ${career} — here's how to stay sharp`;
+
+    let html = "";
+
+    // ── 1. Intro banner
+    html += `
+    <div class="improve-banner">
+      <div class="improve-banner-icon">&#127775;</div>
+      <div class="improve-banner-text">
+        <h3>Hi ${name} — here's how to close every gap</h3>
+        <p>Each card below is built from <strong>your resume's actual skill gaps</strong>.
+           Every step is actionable this week. Start with <strong>High priority</strong> skills first.</p>
+      </div>
+    </div>`;
+
+    // ── 2. Per-gap skill cards
+    if (gaps.length > 0) {
+      html += `<div class="sgap-grid">`;
+      gaps.forEach((skill, idx) => {
+        const kb   = SKILL_KB[skill] || null;
+        const lp   = lpMap[skill]    || null;
+        const glow = GLOWS[idx % GLOWS.length];
+        const si   = SI_ICONS[idx % SI_ICONS.length];
+        const icon = kb ? kb.icon : "&#128218;";
+        const pri  = lp ? lp.priority : (idx < 3 ? "High" : idx < 6 ? "Medium" : "Low");
+        const pc   = pri.toLowerCase();
+
+        const steps = kb
+          ? kb.steps
+          : [
+              `Search "${skill} for beginners" on YouTube and watch 2 videos`,
+              `Complete a free course on Coursera or freeCodeCamp`,
+              `Build a small project applying ${skill}`,
+              `Practice daily for 30 minutes`,
+              `Add ${skill} to your resume after 4 weeks of practice`,
+            ];
+
+        const resources = kb
+          ? kb.resources
+          : (lp ? [`${lp.resource} — ${lp.platform}`, "Google & YouTube", "Official documentation"] : ["Coursera (free audit)", "YouTube tutorials", "Official docs"]);
+
+        const cert = kb ? kb.cert : null;
+        const time = lp ? lp.estimated_time : "4–8 weeks";
+
+        html += `
+        <div class="sgap-card ${glow}">
+          <div class="sgap-top">
+            <div class="sgap-icon ${si}">${icon}</div>
+            <div class="sgap-meta">
+              <div class="sgap-skill-name">${skill}</div>
+              <span class="sgap-priority sp-${pc}">${pri} Priority</span>
+            </div>
+          </div>
+          <ul class="sgap-steps">
+            ${steps.map((s,i) => `
+              <li>
+                <span class="sgap-step-num">${i+1}</span>
+                <span>${s}</span>
+              </li>`).join("")}
+          </ul>
+          <div class="sgap-resources">
+            ${resources.slice(0,3).map(r => {
+              const rUrl = getCourseURL(skill, r, "");
+              return `<a href="${rUrl}" target="_blank" rel="noopener" class="res-chip-link"><span class="chip-dot"></span>${r} &#8599;</a>`;
+            }).join("")}
+            <span class="sgap-time-badge">~${time}</span>
+          </div>
+          ${cert ? `<div style="margin-top:10px;font-size:.75rem;color:var(--gold);font-weight:700;display:flex;align-items:center;gap:5px;">
+            <span style="background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.25);border-radius:5px;padding:2px 8px;">&#127942; Target Cert: ${cert}</span>
+          </div>` : ""}
+        </div>`;
+      });
+      html += `</div>`;
+    }
+
+    // ── 3. Strengths to leverage
+    if (matched.length > 0) {
+      const strengthTips = {
+        "Python":       "Use Python to prototype ML models faster than Java or JS candidates.",
+        "SQL":          "Pair SQL with Python pandas for data wrangling — a rare combined skill.",
+        "Git":          "Show contributions via GitHub — it's your living portfolio.",
+        "HTML":         "Build all projects with a polished frontend to stand out.",
+        "CSS":          "Good CSS is rare — use it to make your projects look professional.",
+        "JavaScript":   "JS opens fullstack doors — pair it with Node.js or React.",
+        "Flask":        "Flask skills transfer directly to FastAPI — used heavily in ML APIs.",
+        "React":        "React is #1 demanded frontend skill — keep building projects.",
+        "Docker":       "Docker skills are a huge differentiator for backend and DevOps roles.",
+        "AWS":          "Build and deploy projects on AWS to demonstrate cloud-native thinking.",
+        "Linux":        "Linux is foundational for DevOps and backend — keep sharpening it.",
+      };
+      html += `
+      <div class="strengths-panel">
+        <h4>Leverage Your Existing Strengths</h4>
+        <div class="strength-items">
+          ${matched.slice(0,8).map(s => `
+            <div class="strength-item">
+              <span class="si-tick">&#10003;</span>
+              <div>
+                <div>${s}</div>
+                ${strengthTips[s] ? `<div class="strength-tip">${strengthTips[s]}</div>` : ""}
+              </div>
+            </div>`).join("")}
+        </div>
+      </div>`;
+    }
+
+    // ── 4. 90-day personalised roadmap
+    const highGaps = gaps.filter((_,i) => i < 3);
+    const midGaps  = gaps.filter((_,i) => i >= 3 && i < 6);
+    const lowGaps  = gaps.filter((_,i) => i >= 6);
+
+    html += `
+    <div class="roadmap-section">
+      <h4>Your 90-Day Roadmap to ${career}</h4>
+      <div class="roadmap">
+        <div class="rm-row">
+          <div class="rm-left"><div class="rm-badge rb1">M1</div></div>
+          <div class="rm-right">
+            <h5>Month 1 — Attack the Critical Gaps</h5>
+            <p>Focus entirely on your highest-priority missing skills. One structured course + one project.</p>
+            <div class="rm-chips">
+              ${highGaps.length ? highGaps.map(s=>`<span class="rm-chip accent">${s}</span>`).join("") : `<span class="rm-chip accent">Deepen existing skills</span>`}
+              <span class="rm-chip">30 min/day practice</span>
+              <span class="rm-chip">Build 1 project</span>
+            </div>
+          </div>
+        </div>
+        <div class="rm-row">
+          <div class="rm-left"><div class="rm-badge rb2">M2</div></div>
+          <div class="rm-right">
+            <h5>Month 2 — Build &amp; Apply</h5>
+            <p>Start medium-priority skills. Deploy a portfolio project that uses your new skills.</p>
+            <div class="rm-chips">
+              ${midGaps.length ? midGaps.map(s=>`<span class="rm-chip accent">${s}</span>`).join("") : `<span class="rm-chip accent">Portfolio project</span>`}
+              <span class="rm-chip">GitHub daily commits</span>
+              <span class="rm-chip">Join community</span>
+            </div>
+          </div>
+        </div>
+        <div class="rm-row">
+          <div class="rm-left"><div class="rm-badge rb3">M3</div></div>
+          <div class="rm-right">
+            <h5>Month 3 — Validate &amp; Apply</h5>
+            <p>Earn a certification. Run mock interviews. Update your resume and start applying.</p>
+            <div class="rm-chips">
+              ${lowGaps.length ? lowGaps.map(s=>`<span class="rm-chip accent">${s}</span>`).join("") : `<span class="rm-chip accent">Polish portfolio</span>`}
+              <span class="rm-chip">Certification exam</span>
+              <span class="rm-chip">5 mock interviews</span>
+              <span class="rm-chip">Apply to roles</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+    document.getElementById("improve-dynamic-content").innerHTML = html;
+  }
+
+  // ── Reset
+  document.getElementById("reset-btn").addEventListener("click", () => {
+    document.getElementById("results").style.display = "none";
+    fileInput.value       = "";
+    fileLabel.textContent = "";
+    analyzeBtn.disabled   = true;
+    document.getElementById("upload-card").scrollIntoView({ behavior:"smooth" });
+  });
+
+  function showError(msg) {
+    const box = document.getElementById("error-box");
+    box.style.display = msg ? "block" : "none";
+    box.textContent   = msg ? "Warning: " + msg : "";
+  }
+</script>
+</body>
+</html>
